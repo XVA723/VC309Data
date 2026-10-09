@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>War Selection · 单位表查询 | Unit Table Lookup</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #151b23; --panel2: #1b232d; --line: #273142;
+    --fg: #e6edf3; --dim: #93a1b1; --accent: #f0b232; --accent2: #4aa3ff;
+    --ok: #3fb950; --err: #ff6b6b; --shadow: 0 1px 2px rgba(0,0,0,.4);
+  }
+  html[data-theme="light"] {
+    --bg: #f6f7f9; --panel: #ffffff; --panel2: #f0f2f5; --line: #d7dde5;
+    --fg: #1a2028; --dim: #5d6b7a; --accent: #a86a00; --accent2: #0b62c4;
+    --ok: #1a7f37; --err: #c62828; --shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font: 15px/1.55 "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  code, kbd, .mono { font-family: Consolas, "Cascadia Mono", "Courier New", monospace; }
+
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 26px 18px 60px; }
+
+  header .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  h1 { font-size: 21px; margin: 0 0 4px; letter-spacing: .2px; }
+  .sub { color: var(--dim); font-size: 13px; }
+  .tools { display: flex; gap: 8px; }
+
+  .btn {
+    background: var(--panel); color: var(--fg); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer;
+    transition: .15s border-color, .15s background, .15s color; white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--accent2); color: var(--accent2); }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary { background: var(--accent2); border-color: var(--accent2); color: #fff; font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.08); color: #fff; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+
+  .search { margin-top: 18px; padding: 16px; }
+  .form { display: flex; gap: 10px; flex-wrap: wrap; }
+  #q {
+    flex: 1 1 320px; min-width: 0; background: var(--panel2); color: var(--fg);
+    border: 1px solid var(--line); border-radius: 8px; padding: 11px 13px;
+    font-size: 16px; font-family: Consolas, "Microsoft YaHei", monospace; outline: none;
+  }
+  #q:focus { border-color: var(--accent2); box-shadow: 0 0 0 3px rgba(74,163,255,.22); }
+  #q.bad { border-color: var(--err); box-shadow: 0 0 0 3px rgba(255,107,107,.2); }
+  .form .btn { padding: 11px 16px; }
+  .hints { margin-top: 10px; color: var(--dim); font-size: 12.5px; display: flex; gap: 8px 8px; flex-wrap: wrap; align-items: center; }
+  .chip {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 999px;
+    padding: 3px 10px; cursor: pointer; font-family: Consolas, "Microsoft YaHei", monospace;
+    color: var(--fg); font-size: 12px; line-height: 1.6;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .chip:active { transform: translateY(1px); }
+
+  .msg { margin-top: 14px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line);
+         background: var(--panel); font-size: 14px; display: flex; gap: 10px; align-items: flex-start; }
+  .msg .ico { flex: 0 0 auto; font-size: 15px; line-height: 1.45; }
+  .msg .fix { display: block; color: var(--dim); margin-top: 4px; font-size: 13px; }
+  .msg .fix code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; color: var(--accent); }
+  .msg.err { border-color: rgba(255,107,107,.55); }
+  .msg.err .ico, .msg.err strong { color: var(--err); }
+  .msg.ok { border-color: rgba(63,185,80,.5); }
+  .msg.ok .ico { color: var(--ok); }
+  .msg .sugs { display: block; margin-top: 9px; line-height: 2.1; }
+
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 20px 0 10px; }
+  .count { font-size: 13.5px; color: var(--dim); }
+  .count b { color: var(--fg); font-size: 15px; }
+  .count .bd { color: var(--accent); font-weight: 600; }
+  .bar .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .group { margin: 10px 0 0; font-size: 12px; color: var(--dim); letter-spacing: .5px;
+           border-bottom: 1px dashed var(--line); padding-bottom: 5px; }
+  .entry {
+    display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; gap: 14px; align-items: center;
+    background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--line);
+    border-radius: 10px; padding: 11px 13px; box-shadow: var(--shadow);
+  }
+  .entry.main { border-left-color: var(--accent); }
+  .entry.spare { border-left-color: var(--accent2); }
+  .entry .id { font-family: Consolas, monospace; font-size: 15px; font-weight: 600; color: var(--accent); }
+  .entry .path { font-size: 12.5px; color: var(--dim); word-break: break-all; }
+  .entry .meta { margin-top: 5px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .entry .name { font-size: 16.5px; font-weight: 600; letter-spacing: .3px; }
+  .tag { font-size: 11.5px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line);
+         color: var(--dim); white-space: nowrap; }
+  .tag.main { color: var(--accent); border-color: rgba(240,178,50,.5); }
+  .tag.spare { color: var(--accent2); border-color: rgba(74,163,255,.5); }
+  .tag.warn { color: var(--err); border-color: rgba(255,107,107,.45); }
+  .entry .copy { padding: 6px 10px; font-size: 12.5px; }
+  mark { background: rgba(240,178,50,.35); color: inherit; border-radius: 3px; padding: 0 2px; font-weight: inherit; }
+
+  .empty { padding: 40px 20px; text-align: center; color: var(--dim); font-size: 14px; }
+  footer { margin-top: 26px; color: var(--dim); font-size: 12px; line-height: 1.85; }
+  footer .k { color: var(--fg); }
+  kbd { background: var(--panel2); border: 1px solid var(--line); border-bottom-width: 2px;
+        border-radius: 5px; padding: 1px 6px; font-size: 11.5px; }
+
+  @media (max-width: 640px) {
+    .entry { grid-template-columns: 1fr; gap: 8px; }
+    .entry .copy { justify-self: start; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="top">
+      <div>
+        <h1 id="t-title">War Selection · 单位表查询</h1>
+        <div class="sub" id="t-sub"></div>
+      </div>
+      <div class="tools">
+        <button class="btn" id="btn-lang" type="button">EN</button>
+        <button class="btn" id="btn-theme" type="button">☀︎</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="card search">
+    <form class="form" id="form" autocomplete="off">
+      <input id="q" type="text" spellcheck="false" placeholder="输入 编号 / 内部地址 / 中文名">
+      <button class="btn primary" id="btn-search" type="submit">查询</button>
+      <button class="btn" id="btn-clear" type="button">清空</button>
+    </form>
+    <div class="hints">
+      <span id="t-try">试试：</span>
+      <button class="chip" type="button" data-chip="[0]">[0]</button>
+      <button class="chip" type="button" data-chip="0">0</button>
+      <button class="chip" type="button" data-chip="worker">worker</button>
+      <button class="chip" type="button" data-chip="祭坛">祭坛</button>
+      <button class="chip" type="button" data-chip="工人">工人</button>
+      <button class="chip" type="button" data-chip="WarSelection/3/ee/husaria">WarSelection/3/ee/husaria</button>
+    </div>
+  </section>
+
+  <div class="msg" id="msg" role="status" hidden>
+    <span class="ico"></span>
+    <span class="body"><strong></strong><span class="fix"></span></span>
+  </div>
+
+  <div class="bar">
+    <div class="count" id="count"></div>
+    <div class="actions">
+      <button class="btn" id="btn-copy-all" type="button">复制全部结果</button>
+      <button class="btn" id="btn-export" type="button">导出 .txt</button>
+    </div>
+  </div>
+
+  <div class="list" id="list"></div>
+
+  <footer>
+    <div id="t-note1"></div>
+    <div id="t-note2"></div>
+    <div id="t-note3"></div>
+    <div id="t-note4"></div>
+    <div id="t-note7"></div>
+    <div id="t-note8"></div>
+    <div><kbd>/</kbd> <span id="t-note5"></span> · <kbd>Esc</kbd> <span id="t-note6"></span></div>
+  </footer>
+
+</div>
+
+<!-- ========== 数据（与 表.txt 逐条对应）========== -->
+<script>
+(function () {
+  // [编号, 内部地址, 中文名, 段(1=主表★ / 2=备用), 源文件行号, 标签纠正(0/1)]
+  var ROWS = [
+[0,"WarSelection/1/townhall","祭坛",1,1,0],
+[1,"WarSelection/1/worker","工人",1,2,0],
+[2,"WarSelection/1/depot","仓库",1,3,0],
+[6,"WarSelection/1/warrior","战士",1,4,0],
+[7,"WarSelection/1/maceman","持棍者",1,5,0],
+[8,"WarSelection/1/slinger","投石手",1,6,0],
+[12,"WarSelection/2/e/worker","工人",1,7,0],
+[13,"WarSelection/animals/mammoth/male","猛犸象",1,8,0],
+[22,"WarSelection/2/e/lance_knight","长枪兵",1,9,0],
+[23,"WarSelection/2/e/archer","弓箭手",1,10,0],
+[24,"WarSelection/2/e/horseman","骑手",1,11,0],
+[31,"WarSelection/2/a/worker1","工人",1,12,0],
+[36,"WarSelection/2/e/lance_knight_heavy","重装长枪兵",1,13,0],
+[37,"WarSelection/2/e/swordman","剑士",1,14,0],
+[38,"WarSelection/2/e/axeman","刀斧手",1,15,0],
+[39,"WarSelection/2/a/lance_knight","长枪兵",1,16,0],
+[40,"WarSelection/2/a/archer_light","弓箭手",1,17,0],
+[41,"WarSelection/2/a/horseman","骑手",1,18,0],
+[42,"WarSelection/2/a/mounted_archer","骑射手",1,19,0],
+[45,"WarSelection/animals/tiger/male","老虎",1,20,0],
+[48,"WarSelection/2/a/lance_knight_heavy","重装长枪兵",1,21,0],
+[49,"WarSelection/2/a/archer_heavy","重装弓箭手",1,22,0],
+[55,"WarSelection/3/ew/worker1","工人",1,23,0],
+[56,"WarSelection/3/ee/worker1","工人",1,24,0],
+[71,"WarSelection/3/ee/militiaman","民兵",1,25,0],
+[72,"WarSelection/3/ee/pikeman","长矛兵",1,26,0],
+[73,"WarSelection/3/ee/landsknecht","亲兵",1,27,0],
+[74,"WarSelection/3/ee/pernatch","羽锤兵",1,28,0],
+[76,"WarSelection/3/ee/mounted_archer","骑射手",1,29,0],
+[78,"WarSelection/3/ee/knight","轻骑士",1,30,0],
+[79,"WarSelection/3/ee/catapult","弹射投石器",1,31,0],
+[80,"WarSelection/3/ee/ram","攻城冲车",1,32,0],
+[89,"WarSelection/3/aw/worker","工人",1,33,0],
+[90,"WarSelection/3/ae/worker","工人",1,34,0],
+[101,"WarSelection/3/ew/pikeman","长矛兵",1,35,0],
+[102,"WarSelection/3/ew/landsknecht","雇佣兵",1,36,0],
+[103,"WarSelection/2/e/legioneer","军团士兵",1,37,0],
+[104,"WarSelection/3/ew/morgenstern","流星锤兵",1,38,0],
+[105,"WarSelection/3/ew/longbow","长弓手",1,39,0],
+[106,"WarSelection/3/ew/scout","侦察兵",1,40,0],
+[107,"WarSelection/3/ew/knight","重装骑士",1,41,0],
+[108,"WarSelection/3/ew/onager","'野驴'投石车",1,42,0],
+[119,"WarSelection/3/aw/azap","'阿扎普'矛兵",1,43,0],
+[120,"WarSelection/3/aw/sarbaz","'萨尔巴兹'弓手",1,44,0],
+[121,"WarSelection/3/aw/sipah","'西帕克'骆驼兵",1,45,0],
+[122,"WarSelection/3/aw/oglan","'奥格兰'骑射手",1,46,0],
+[123,"WarSelection/3/aw/mamluk","'马穆鲁克'铁甲骆驼兵",1,47,0],
+[124,"WarSelection/3/aw/elephant_depot","货运象",1,48,0],
+[125,"WarSelection/3/aw/elephant","战象",1,49,0],
+[126,"WarSelection/3/aw/elephant_archer","战象射手",1,50,0],
+[127,"WarSelection/3/aw/elephant_armored","装甲战象",1,51,0],
+[128,"WarSelection/3/aw/elephant_taran","攻城象",1,52,0],
+[129,"WarSelection/3/aw/ballista","扭力弩炮",1,53,0],
+[131,"WarSelection/3/ae/asigaru","足轻",1,54,0],
+[132,"WarSelection/3/ae/bowman","弓箭手",1,55,0],
+[134,"WarSelection/3/ae/horseman","浪人冲锋队",1,56,0],
+[135,"WarSelection/3/ew/horse_archer","骑射手",1,57,0],
+[136,"WarSelection/3/ae/samurai","武士",1,58,0],
+[137,"WarSelection/3/ae/springald","架子弩",1,59,0],
+[138,"WarSelection/3/ae/rocket_dragon","火箭炮",1,60,0],
+[146,"WarSelection/3/ew/halberdier","斧枪兵",1,61,0],
+[147,"WarSelection/3/ew/musketeer","火枪手",1,62,0],
+[148,"WarSelection/3/ew/grenadier","掷弹兵",1,63,0],
+[149,"WarSelection/3/ew/dragoon","龙骑兵",1,64,0],
+[150,"WarSelection/3/ew/cuirassier","胸甲骑兵",1,65,0],
+[152,"WarSelection/3/ew/cannon/elevation","大炮",1,66,0],
+[153,"WarSelection/3/ee/halberdier","长戟兵",1,67,0],
+[154,"WarSelection/3/ee/strelets","射击军",1,68,0],
+[155,"WarSelection/3/ee/grenadier","掷弹兵",1,69,0],
+[157,"WarSelection/3/ee/cuirassier","胸甲骑兵",1,70,0],
+[158,"WarSelection/3/ee/cossack","'哥萨克'骑兵",1,71,0],
+[159,"WarSelection/3/ee/husaria","翼骑兵",1,72,0],
+[164,"WarSelection/3/aw/janissary","苏丹亲兵",1,73,0],
+[165,"WarSelection/3/aw/basibozuk","'巴什波祖克'火枪手",1,74,0],
+[166,"WarSelection/3/aw/cannon/elevation","大炮",1,75,0],
+[171,"WarSelection/3/ae/arquebusier","火绳枪兵",1,76,0],
+[172,"WarSelection/3/ae/asigaru-yari","长枪足轻",1,77,0],
+[173,"WarSelection/3/ae/dragoon","龙骑兵",1,78,0],
+[174,"WarSelection/3/ae/cannon/elevation","手持火炮",1,79,0],
+[175,"WarSelection/3/ae/samurai_mounted","乘骑武士",1,80,0],
+[177,"WarSelection/5/tank_heavy/elevation","重型坦克",1,81,0],
+[179,"WarSelection/5/squadron_cannon","师属加农炮",1,82,0],
+[180,"WarSelection/5/trench_mortar","迫击炮",1,83,0],
+[181,"WarSelection/5/submachine","冲锋枪手",1,84,0],
+[196,"WarSelection/4/workshop","工厂",1,85,0],
+[201,"WarSelection/5/worker","工人",1,86,0],
+[202,"WarSelection/5/ranger","游侠",1,87,0],
+[203,"WarSelection/5/cavalryman","骑兵",1,88,0],
+[204,"WarSelection/5/machinegunner","重机枪手",1,89,0],
+[205,"WarSelection/5/soldier","士兵",1,90,0],
+[206,"WarSelection/5/armored_car","装甲车",1,91,0],
+[207,"WarSelection/5/tank_light","轻型坦克",1,92,0],
+[208,"WarSelection/5/cannon","榴弹炮",1,93,0],
+[241,"WarSelection/5/motorcycle","摩托车",1,94,0],
+[242,"WarSelection/5/apc","装甲运输车",1,95,0],
+[243,"WarSelection/5/faustpatrone","榴弹发射器",1,96,0],
+[256,"WarSelection/4/gb/tank_mark","'马克'菱形坦克",1,97,0],
+[266,"WarSelection/4/ind/elephant_armored","机枪战象",1,98,0],
+[267,"WarSelection/4/ind/elephant","迫击炮战象",1,99,0],
+[273,"WarSelection/4/tutu/cannon/elevation","轻型火炮",1,100,0],
+[285,"WarSelection/4/de/cannon/big_bertha","'贝尔莎'榴弹炮",1,101,0],
+[287,"WarSelection/4/de/tank_heavy","'鼠式'重型坦克",1,102,0],
+[294,"WarSelection/4/de/firewatch_heavy","装甲喷火兵",1,103,0],
+[298,"WarSelection/5/plu/tank_medium","'T-34'坦克",1,104,0],
+[300,"WarSelection/5/plu/rocketlauncher/wheels","'BM-13'多管火箭炮",1,105,0],
+[313,"WarSelection/1/pathfinder","开拓者",1,106,0],
+[370,"WarSelection/5/aad_truck","防空卡车",1,107,0],
+[371,"WarSelection/2/a/handram","手持冲锤",1,108,0],
+[391,"WarSelection/4/hu/apc_at","'萨巴'反坦装甲车",1,109,0],
+[407,"WarSelection/4/ps/camel_machinegun","沙之守卫",1,110,0],
+[409,"WarSelection/4/ps/ram","灭神者",1,111,0],
+[410,"WarSelection/4/ps/immortal","不朽者",1,112,0],
+[438,"WarSelection/4/it/stormtrooper","阿迪蒂突击队",1,113,0],
+[447,"WarSelection/4/it/semovente","远程自行火炮",1,114,0],
+[3,"WarSelection/1/house","小屋",2,119,0],
+[4,"WarSelection/1/tower","堡垒",2,120,0],
+[5,"WarSelection/1/barracks","角斗场",2,121,0],
+[9,"WarSelection/1/stonecutter","石匠铺",2,122,0],
+[10,"WarSelection/1/temple","寺庙",2,123,0],
+[11,"WarSelection/2/e/townhall","宗祠",2,124,0],
+[14,"WarSelection/animals/bear/male","熊",2,125,0],
+[15,"WarSelection/animals/deer","鹿",2,126,0],
+[16,"WarSelection/2/e/house","房屋",2,127,0],
+[17,"WarSelection/2/e/depot","仓库",2,128,0],
+[18,"WarSelection/2/e/barracks","军营",2,129,0],
+[19,"WarSelection/2/e/stable","马厩",2,130,0],
+[20,"WarSelection/2/e/tower_archer","防御塔",2,131,0],
+[21,"WarSelection/2/e/pier","码头",2,132,0],
+[25,"WarSelection/animals/alligator","鳄鱼",2,133,0],
+[26,"WarSelection/2/e/fisher","渔船",2,134,0],
+[27,"WarSelection/2/e/boat_archer","战斗小艇",2,135,0],
+[28,"WarSelection/2/a/townhall","宗祠",2,136,0],
+[29,"WarSelection/2/a/house","房屋",2,137,0],
+[30,"WarSelection/2/a/depot","仓库",2,138,0],
+[32,"WarSelection/2/a/barracks","军营",2,139,0],
+[33,"WarSelection/2/a/stable","马厩",2,140,0],
+[34,"WarSelection/2/a/shooting_range","靶场",2,141,0],
+[35,"WarSelection/2/a/pier","码头",2,142,0],
+[43,"WarSelection/2/a/fisher","渔船",2,143,0],
+[44,"WarSelection/2/a/boat_archer","小船",2,144,0],
+[46,"WarSelection/2/a/tower_scout","瞭望塔",2,145,0],
+[47,"WarSelection/2/a/tower_archer","防御塔",2,146,0],
+[50,"WarSelection/2/e/blacksmith","锻造厂",2,147,0],
+[51,"WarSelection/3/ew/townhall","市政厅",2,148,0],
+[52,"WarSelection/3/ee/townhall","议会",2,149,0],
+[53,"WarSelection/animals/cow/male","牛",2,150,0],
+[54,"WarSelection/2/e/farm","农场",2,151,0],
+[57,"WarSelection/3/ew/house","房屋",2,152,0],
+[58,"WarSelection/3/ee/house","原木小屋",2,153,0],
+[59,"WarSelection/3/ew/depot","仓库",2,154,0],
+[60,"WarSelection/3/ee/depot","仓库",2,155,0],
+[61,"WarSelection/animals/boar/male","野猪",2,156,0],
+[62,"WarSelection/animals/goose","家禽",2,157,0],
+[63,"WarSelection/2/a/poultry_yard","家禽场",2,158,0],
+[64,"WarSelection/3/ee/barracks","军营",2,159,0],
+[65,"WarSelection/3/ee/stable","马厩",2,160,0],
+[66,"WarSelection/3/ee/workshop","工作坊",2,161,0],
+[67,"WarSelection/3/ee/tower_archer","防御塔",2,162,0],
+[68,"WarSelection/3/ee/pier","码头",2,163,0],
+[69,"WarSelection/3/ee/blacksmith","锻造厂",2,164,0],
+[70,"WarSelection/3/ee/farm","磨坊",2,165,0],
+[75,"WarSelection/3/ee/crossbow","弩手",2,166,0],
+[77,"WarSelection/3/ew/mounted_crossbow","弩骑兵",2,167,0],
+[81,"WarSelection/3/e/fisher","渔船",2,168,0],
+[82,"WarSelection/3/e/galera","桨帆船",2,169,0],
+[83,"WarSelection/3/aw/townhall","宫殿",2,170,0],
+[84,"WarSelection/3/ae/townhall","宫殿",2,171,0],
+[85,"WarSelection/3/aw/house","房屋",2,172,0],
+[86,"WarSelection/3/ae/house","房屋",2,173,0],
+[87,"WarSelection/3/aw/depot","仓库",2,174,0],
+[88,"WarSelection/3/ae/depot","仓库",2,175,0],
+[91,"WarSelection/3/ew/barracks","要塞",2,176,0],
+[92,"WarSelection/3/ew/workshop","工作坊",2,177,0],
+[93,"WarSelection/3/ew/pier","码头",2,178,0],
+[94,"WarSelection/3/ew/blacksmith","锻造厂",2,179,0],
+[95,"WarSelection/3/ew/farm","磨坊",2,180,0],
+[96,"WarSelection/3/ew/barracks_armory","军营",2,181,0],
+[97,"WarSelection/3/ew/barracks_archery","靶场",2,182,0],
+[98,"WarSelection/3/ew/barracks_stable","马厩",2,183,0],
+[99,"WarSelection/3/ew/tower_archer","防御塔",2,184,0],
+[100,"WarSelection/3/ew/trebuchet","巨型投石机",2,185,0],
+[109,"WarSelection/3/ew/barracks_armory_imp","皇家军营",2,186,0],
+[110,"WarSelection/3/ew/barracks_archery_imp","皇家靶场",2,187,0],
+[111,"WarSelection/3/ew/barracks_stable_imp","皇家马厩",2,188,0],
+[112,"WarSelection/3/aw/barnyard","仓院",2,189,0],
+[113,"WarSelection/3/aw/barracks","军营",2,190,0],
+[114,"WarSelection/3/aw/stable","马厩",2,191,0],
+[115,"WarSelection/3/aw/shooting_range","靶场",2,192,0],
+[116,"WarSelection/3/aw/elephantyard","象营",2,193,0],
+[117,"WarSelection/3/aw/tower_cannon/triple","防御塔",2,194,0],
+[118,"WarSelection/3/aw/pier","码头",2,195,0],
+[130,"WarSelection/animals/goat/female","山羊",2,196,0],
+[133,"WarSelection/3/ae/chokonu","诸葛连弩手",2,197,0],
+[139,"WarSelection/3/ae/poultry_yard","家禽场",2,198,0],
+[140,"WarSelection/3/ae/barracks","军营",2,199,0],
+[141,"WarSelection/3/ae/shooting_range","靶场",2,200,0],
+[142,"WarSelection/3/ae/stable","马厩",2,201,0],
+[143,"WarSelection/3/ae/tower","防御塔",2,202,0],
+[144,"WarSelection/3/ae/pier","码头",2,203,0],
+[145,"WarSelection/3/ew/ship_siege","攻城舰",2,204,0],
+[151,"WarSelection/3/ew/bombard/elevation","射石炮",2,205,0],
+[156,"WarSelection/3/ee/dragoon","龙骑兵",2,206,0],
+[160,"WarSelection/3/ee/cannon/elevation","大炮",2,207,0],
+[161,"WarSelection/3/e/ship_galeon","大帆船",2,208,0],
+[162,"WarSelection/3/e/ship_siege_heavy/elevation","轰击舰",2,209,0],
+[163,"WarSelection/3/a/djong","戎克船",2,210,0],
+[167,"WarSelection/3/aw/elephant_basibozuk","'巴什波祖克'象兵",2,211,0],
+[168,"WarSelection/3/aw/workshop","熔炼厂",2,212,0],
+[169,"WarSelection/3/a/fisher","双桅纵帆船",2,213,0],
+[170,"WarSelection/3/a/ship_gunshoot","战船",2,214,0],
+[176,"WarSelection/3/ae/galeon","龟船",2,215,0],
+[178,"WarSelection/4/location_station/radar","雷达站",2,216,0],
+[182,"WarSelection/2/e/wall_big","栅栏",2,217,0],
+[183,"WarSelection/2/e/wall_medium","栅栏",2,218,0],
+[184,"WarSelection/2/e/wall_gate_close","门-关闭",2,219,0],
+[185,"WarSelection/2/e/wall_tower","栅栏",2,220,0],
+[186,"WarSelection/2/a/wall_big","栅栏",2,221,0],
+[187,"WarSelection/2/a/wall_medium","栅栏",2,222,0],
+[188,"WarSelection/2/a/wall_gate_close","门-关闭",2,223,0],
+[189,"WarSelection/2/a/wall_tower","栅栏",2,224,0],
+[190,"WarSelection/4/townhall","城镇大厅",2,225,0],
+[191,"WarSelection/4/depot","补给站",2,226,0],
+[192,"WarSelection/4/house","房屋",2,227,0],
+[193,"WarSelection/4/farm","农场",2,228,0],
+[194,"WarSelection/4/university","大学",2,229,0],
+[195,"WarSelection/4/barracks","军营",2,230,0],
+[197,"WarSelection/4/tower","机枪塔",2,231,0],
+[198,"WarSelection/2/e/wall_gate_open","门-敞开",2,232,0],
+[199,"WarSelection/2/a/wall_gate_open","门-敞开",2,233,0],
+[200,"WarSelection/1/wonder","地球母亲",2,234,0],
+[209,"WarSelection/2/e/wonder","欧洲奇迹",2,235,0],
+[210,"WarSelection/2/a/wonder","亚洲奇迹",2,236,0],
+[211,"WarSelection/3/ew/wall_tower","墙",2,237,0],
+[212,"WarSelection/3/ew/wall_big","墙",2,238,0],
+[213,"WarSelection/3/ew/wall_medium","墙",2,239,0],
+[214,"WarSelection/3/ew/wall_gate_close","门-关闭",2,240,0],
+[215,"WarSelection/3/ew/wall_gate_open","门-敞开",2,241,0],
+[216,"WarSelection/3/ee/wall_tower","墙",2,242,0],
+[217,"WarSelection/3/ee/wall_big","墙",2,243,0],
+[218,"WarSelection/3/ee/wall_medium","墙",2,244,0],
+[219,"WarSelection/3/ee/wall_gate_close","门-关闭",2,245,0],
+[220,"WarSelection/3/ee/wall_gate_open","门-敞开",2,246,0],
+[221,"WarSelection/3/aw/wall_tower","墙",2,247,0],
+[222,"WarSelection/3/aw/wall_big","墙",2,248,0],
+[223,"WarSelection/3/aw/wall_medium","墙",2,249,0],
+[224,"WarSelection/3/aw/wall_gate_close","门-关闭",2,250,0],
+[225,"WarSelection/3/aw/wall_gate_open","门-敞开",2,251,0],
+[226,"WarSelection/3/ae/wall_tower","墙",2,252,0],
+[227,"WarSelection/3/ae/wall_big","墙",2,253,0],
+[228,"WarSelection/3/ae/wall_medium","墙",2,254,0],
+[229,"WarSelection/3/ae/wall_gate_open","门-敞开",2,255,1],
+[230,"WarSelection/3/ae/wall_gate_close","门-关闭",2,256,1],
+[231,"WarSelection/3/ee/ship_siege","攻城舰",2,257,0],
+[232,"WarSelection/4/wall","反坦克拒马",2,258,0],
+[233,"WarSelection/3/aw/ship_galeon/elevation","攻击舰",2,259,0],
+[234,"WarSelection/4/arsenal","军火库",2,260,0],
+[235,"WarSelection/3/ew/wonder","西欧奇迹",2,261,0],
+[236,"WarSelection/3/ee/wonder","东欧奇迹",2,262,0],
+[237,"WarSelection/3/aw/wonder","西亚奇迹",2,263,0],
+[238,"WarSelection/3/ae/wonder","东亚奇迹",2,264,0],
+[239,"WarSelection/4/wonder","工业奇迹",2,265,0],
+[240,"WarSelection/5/tractor","拖拉机",2,266,0],
+[244,"WarSelection/5/fisher","交通艇",2,267,0],
+[245,"WarSelection/5/longboat","机枪艇",2,268,0],
+[246,"WarSelection/3/aero","观测气球",2,269,0],
+[247,"WarSelection/4/dock","码头",2,270,0],
+[248,"WarSelection/5/judgedredd","战舰",2,271,0],
+[249,"WarSelection/3/aw/tower_cannon/single","炮塔",2,272,0],
+[250,"WarSelection/4/aero","观测空艇",2,273,0],
+[251,"WarSelection/decor/x-tree","欢乐之树",2,274,0],
+[252,"WarSelection/4/location_station/basic","定位站",2,275,0],
+[253,"WarSelection/4/mine_iron","矿",2,276,0],
+[254,"WarSelection/4/gb/townhall","市政厅",2,277,0],
+[255,"WarSelection/4/gb/house","房屋",2,278,0],
+[257,"WarSelection/5/steamboat","蒸汽运输船",2,279,0],
+[258,"WarSelection/5/gb/churchill","'丘吉尔'重型坦克",2,280,0],
+[259,"WarSelection/5/gb/destroyer","'弓箭手'坦克歼击车",2,281,0],
+[260,"WarSelection/5/gb/judgedredd","无畏级战舰",2,282,0],
+[261,"WarSelection/4/gb/seafort","海上堡垒",2,283,0],
+[262,"WarSelection/5/gb/machinegunner","轻机枪手",2,284,0],
+[263,"WarSelection/5/atr","反坦克步枪手",2,285,0],
+[264,"WarSelection/4/ind/townhall","市政厅",2,286,0],
+[265,"WarSelection/4/ind/house","房屋",2,287,0],
+[268,"WarSelection/4/ind/skywalker","锡克士兵",2,288,0],
+[269,"WarSelection/5/ind/tank_wheeled","轮式坦克",2,289,0],
+[270,"WarSelection/4/ind/truck","'杜尔加之怒'老虎车",2,290,0],
+[271,"WarSelection/4/tutu/townhall","市政厅",2,291,0],
+[272,"WarSelection/4/tutu/house","房屋",2,292,0],
+[274,"WarSelection/helpers/invisible_man","隐形单位",2,293,0],
+[275,"WarSelection/4/tutu/mortus/elevation","臼炮",2,294,0],
+[276,"WarSelection/4/tutu/camel_granedeer","火炮手",2,295,0],
+[277,"WarSelection/5/tutu/ranger","狙击手",2,296,0],
+[278,"WarSelection/5/tutu/sniper/in_position","部署的狙击手",2,297,0],
+[279,"WarSelection/4/tutu/tower","炮楼",2,298,0],
+[280,"WarSelection/4/tutu/steamboat","蒸汽渡船",2,299,0],
+[281,"WarSelection/4/tutu/mine","改良矿脉",2,300,0],
+[282,"WarSelection/4/de/townhall","城镇大厅",2,301,0],
+[283,"WarSelection/4/de/house","房屋",2,302,0],
+[284,"WarSelection/4/de/cannon/kolossal","'巴黎'巨炮",2,303,0],
+[286,"WarSelection/4/de/tank_medium","'豹式'重型坦克",2,304,0],
+[288,"WarSelection/4/de/agent_placer","歌利亚操作者",2,305,0],
+[289,"WarSelection/4/de/agent","歌利亚",2,306,0],
+[290,"WarSelection/4/balloon","战斗气球",2,307,0],
+[291,"WarSelection/4/aero/military","战斗空艇",2,308,0],
+[292,"WarSelection/4/airplane_bomber_light","轻型轰炸机",2,309,0],
+[293,"WarSelection/4/de/godofhellfire","喷火兵",2,310,0],
+[295,"WarSelection/4/de/pillbox/light","碉堡",2,311,0],
+[296,"WarSelection/4/de/pillbox/heavy","重型碉堡",2,312,0],
+[297,"WarSelection/4/aerodrome","机场",2,313,0],
+[299,"WarSelection/5/plu/tank_heavy","'IS-2'重型坦克",2,314,0],
+[301,"WarSelection/4/engineer","工程师",2,315,0],
+[302,"WarSelection/4/plu/townhall","市政厅",2,316,0],
+[303,"WarSelection/4/plu/house","房屋",2,317,0],
+[304,"WarSelection/5/plu/cannon/elevation","'死神之镰'霰弹炮",2,318,0],
+[305,"WarSelection/5/plu/soldier","士兵",2,319,0],
+[306,"WarSelection/5/plu/reddevil","'红魔'骑兵",2,320,0],
+[307,"WarSelection/5/plu/partyman","游击队",2,321,0],
+[308,"WarSelection/animals/eagle","鸟类",2,322,0],
+[309,"WarSelection/5/plu/gephest","喷火坦克",2,323,0],
+[310,"WarSelection/4/plu/tachanka","防空马车",2,324,0],
+[311,"WarSelection/4/boat_torpedo","鱼雷艇",2,325,0],
+[312,"WarSelection/4/stable","马厩",2,326,0],
+[314,"WarSelection/4/airplane_fighter","轻型战斗机",2,327,0],
+[315,"WarSelection/5/airplane_fighter","重型战斗机",2,328,0],
+[316,"WarSelection/5/airplane_bomber","重型轰炸机",2,329,0],
+[317,"WarSelection/4/aaw","防空机枪",2,330,0],
+[318,"WarSelection/4/aaw_heavy","高射炮",2,331,0],
+[319,"WarSelection/5/aaw","防空重机枪",2,332,0],
+[320,"WarSelection/5/aaw_heavy","重型高射炮",2,333,0],
+[321,"WarSelection/4/de/pillbox/anti_air","防空碉堡",2,334,0],
+[322,"WarSelection/4/gb/seafort/anti_air","防空海上堡垒",2,335,0],
+[323,"WarSelection/4/fr/townhall","市政厅",2,336,0],
+[324,"WarSelection/4/fr/house","房屋",2,337,0],
+[325,"WarSelection/4/fr/tank_light","'FT17'坦克",2,338,0],
+[326,"WarSelection/4/fr/tank_heavy","'2C'重型坦克",2,339,0],
+[327,"WarSelection/4/fr/apc","'圣沙蒙'武装运输车",2,340,0],
+[328,"WarSelection/4/fr/airplane_bomber","'法曼歌利亚'轰炸机",2,341,0],
+[329,"WarSelection/5/fr/fighter","'地维汀D520'战斗机",2,342,0],
+[330,"WarSelection/5/fr/airplane_bomber","'波泰633'轰炸机",2,343,0],
+[331,"WarSelection/4/fr/aircraft_carrier/mobile","航空母舰",2,344,0],
+[332,"WarSelection/4/fr/aircraft_carrier/deployed","抛锚的航空母舰",2,345,0],
+[333,"WarSelection/5/fr/tank_heavy","'FCM F1'重型坦克",2,346,0],
+[334,"WarSelection/decor/jack","瘦高杰克",2,347,0],
+[335,"WarSelection/5/fr/aircraft_carrier/mobile","重型航空母舰",2,348,0],
+[336,"WarSelection/5/fr/aircraft_carrier/deployed","抛锚的重型航空母舰",2,349,0],
+[337,"WarSelection/4/chn/townhall","市政厅",2,350,0],
+[338,"WarSelection/4/chn/house","房屋",2,351,0],
+[339,"WarSelection/4/chn/farm","水稻农场",2,352,0],
+[340,"WarSelection/4/chn/delivery","外国供应中心",2,353,0],
+[341,"WarSelection/4/chn/tank_ft","'FT型'坦克",2,354,0],
+[342,"WarSelection/5/chn/cannon","榴弹炮",2,355,0],
+[343,"WarSelection/4/chn/armored_car","装甲车",2,356,0],
+[344,"WarSelection/4/chn/tank_light","轻型坦克",2,357,0],
+[345,"WarSelection/5/chn/squadron_cannon","中队大炮",2,358,0],
+[346,"WarSelection/5/chn/tank_medium","'T型'坦克",2,359,0],
+[347,"WarSelection/4/chn/tank_mark","'R型'坦克",2,360,0],
+[348,"WarSelection/5/chn/churchill","'M型'坦克",2,361,0],
+[349,"WarSelection/4/chn/worker","工人",2,362,0],
+[350,"WarSelection/4/chn/militia","民兵",2,363,0],
+[351,"WarSelection/4/chn/guard_mounted","骑马火枪侍卫",2,364,0],
+[352,"WarSelection/4/chn/soldier","士兵",2,365,0],
+[353,"WarSelection/4/chn/fisher","渔船",2,366,0],
+[354,"WarSelection/4/farm2","农场",2,367,0],
+[355,"WarSelection/5/gb/bomber_heavy","'霍利福克斯'轰炸机",2,368,0],
+[356,"WarSelection/5/de/airplane_fighter","'梅塞施密特Me-262'战斗机",2,369,0],
+[357,"WarSelection/decor/ironbull","钢铁之牛",2,370,0],
+[358,"WarSelection/4/ja/townhall","宫殿",2,371,0],
+[359,"WarSelection/4/ja/house","房屋",2,372,0],
+[360,"WarSelection/5/ja/battleship","'大和号'战舰",2,373,0],
+[361,"WarSelection/5/ja/bomber","'G4M一式'陆上攻击机",2,374,0],
+[362,"WarSelection/4/chn/mortar","轻型迫击炮手",2,375,0],
+[363,"WarSelection/5/ja/aircraft_fighter","'J8M1秋水'火箭战斗机",2,376,0],
+[364,"WarSelection/4/submarine/surfaced","潜水艇",2,377,0],
+[365,"WarSelection/4/submarine/submerged","潜水艇下潜",2,378,0],
+[366,"WarSelection/5/ja/ohka","'MXY-7樱花'特别攻击机",2,379,0],
+[367,"WarSelection/5/ja/fugo","气球炸弹",2,380,0],
+[368,"WarSelection/5/ja/submarine/surfaced","'伊号第四百型'航空潜水舰",2,381,0],
+[369,"WarSelection/5/ja/submarine/submerged","'伊号第四百型'航空潜水舰下潜",2,382,0],
+[372,"WarSelection/4/pl/townhall","市政厅",2,383,0],
+[373,"WarSelection/4/pl/house","房屋",2,384,0],
+[374,"WarSelection/4/pl/mine","石矿",2,385,0],
+[375,"WarSelection/4/pl/wall","'龙牙'拒马",2,386,0],
+[376,"WarSelection/4/pl/saboteur","破坏分子",2,387,0],
+[377,"WarSelection/4/pl/saboteur_bomb","可疑的袋子",2,388,0],
+[378,"WarSelection/4/pl/horseman","'乌兰'骑兵",2,389,0],
+[379,"WarSelection/4/pl/tank_light","'TKS'机枪坦克",2,390,0],
+[380,"WarSelection/4/pl/tank_heavy","'TKD'小坦克",2,391,0],
+[381,"WarSelection/4/pl/tank_waterprof/land","'PZInz.130'水陆坦克",2,392,0],
+[382,"WarSelection/4/pl/tank_waterprof/water","'PZInz.130'水陆坦克",2,393,0],
+[383,"WarSelection/decor/stone-ny","姜饼先生",2,394,0],
+[384,"WarSelection/decor/t_woods","水之虎",2,395,0],
+[385,"WarSelection/4/hu/townhall","市政厅",2,396,0],
+[386,"WarSelection/4/hu/house","房屋",2,397,0],
+[387,"WarSelection/4/hu/cannon_move","'艾玛'重炮",2,398,0],
+[388,"WarSelection/4/hu/cannon/in_position","部署的'艾玛'重炮",2,399,0],
+[389,"WarSelection/4/hu/cannon_armored","堡垒化的'艾玛'重炮",2,400,0],
+[390,"WarSelection/4/hu/apc","'萨巴'装甲车",2,401,0],
+[392,"WarSelection/4/hu/tank","'兹里尼II型'突击炮",2,402,0],
+[393,"WarSelection/5/hu/tank_light","'猎迷'自行防空炮",2,403,0],
+[394,"WarSelection/4/hu/mortar","毒气迫击炮手",2,404,0],
+[395,"WarSelection/4/hu/zrinyi_i","'兹里尼I型'突击炮",2,405,0],
+[396,"WarSelection/decor/headless","无头骑士",2,406,0],
+[397,"WarSelection/1/king_horseman","骑马国王",2,407,0],
+[398,"WarSelection/1/king","徒步国王",2,408,0],
+[399,"WarSelection/decor/hugh","金兔先生",2,409,0],
+[400,"WarSelection/5/doctor","医疗兵",2,410,0],
+[401,"WarSelection/4/de/figther","'He 51'攻击机",2,411,0],
+[402,"WarSelection/4/ps/townhall","宫殿",2,412,0],
+[403,"WarSelection/4/ps/house","房子",2,413,0],
+[404,"WarSelection/4/ps/pillbox","'火'炮塔",2,414,0],
+[405,"WarSelection/4/ps/balloon","西摩格之眼",2,415,0],
+[406,"WarSelection/4/ps/farm_sea","海上农场",2,416,0],
+[408,"WarSelection/4/ps/camel_cannon","沙漠之雷",2,417,0],
+[411,"WarSelection/4/ps/apc","'加斯拉'装甲车",2,418,0],
+[412,"WarSelection/4/ps/farm","农场",2,419,0],
+[413,"WarSelection/horde/shards/red","碎片1",2,420,0],
+[414,"WarSelection/horde/shards/green","碎片2",2,421,0],
+[415,"WarSelection/horde/shards/blue","碎片3",2,422,0],
+[416,"WarSelection/horde/shards/purple","碎片4",2,423,0],
+[417,"WarSelection/horde/flagpole","城市中心",2,424,0],
+[418,"WarSelection/horde/invisible_observer","隐形观察者",2,425,0],
+[419,"WarSelection/horde/orcs/grunt","步兵",2,426,0],
+[420,"WarSelection/horde/orcs/archer","弓箭手",2,427,0],
+[421,"WarSelection/horde/orcs/marauder","掠夺者",2,428,0],
+[422,"WarSelection/horde/orcs/shaman","萨满",2,429,0],
+[423,"WarSelection/horde/orcs/warchief","战争酋长",2,430,0],
+[424,"WarSelection/horde/elves/swordsman","剑士",2,431,0],
+[425,"WarSelection/horde/elves/archer","弓箭手",2,432,0],
+[426,"WarSelection/horde/elves/keeper","守护者",2,433,0],
+[427,"WarSelection/horde/elves/arcani","奥术师",2,434,0],
+[428,"WarSelection/horde/elves/king","国王",2,435,0],
+[429,"WarSelection/horde/undead/warrior","战士",2,436,0],
+[430,"WarSelection/horde/undead/archer","弓箭手",2,437,0],
+[431,"WarSelection/horde/undead/crusher","粉碎者",2,438,0],
+[432,"WarSelection/horde/undead/soulreaper","摄魂者",2,439,0],
+[433,"WarSelection/horde/undead/lich","巫妖",2,440,0],
+[434,"WarSelection/decor/dragon","树龙",2,441,0],
+[435,"WarSelection/decor/serpent","森林巨蛇",2,442,0],
+[436,"WarSelection/4/it/townhall","宫殿",2,443,0],
+[437,"WarSelection/4/it/house","房屋",2,444,0],
+[439,"WarSelection/4/it/motorcycle","摩托车坦克歼击车",2,445,0],
+[440,"WarSelection/4/it/grenadetrower","'布里西亚'迫击炮",2,446,0],
+[441,"WarSelection/4/it/armored_car_terni","'特尔尼'装甲车",2,447,0],
+[442,"WarSelection/4/it/tank_light","'Fiat 3000'轻型坦克",2,448,0],
+[443,"WarSelection/4/it/howitzer","'D.S.'榴弹炮",2,449,0],
+[444,"WarSelection/4/it/airplane_bomber","'卡普罗尼Ca.3'轻型轰炸机",2,450,0],
+[445,"WarSelection/4/it/tank_medium","'M13/40'坦克",2,451,0],
+[446,"WarSelection/5/it/armored_car_ab41","'AB41'装甲运兵车",2,452,0],
+[448,"WarSelection/4/it/airplane_bomber_heavy","'卡普罗尼Ca.132'重型轰炸机",2,453,0],
+[449,"WarSelection/4/ja/motorcycle","'大发SB-7'迫击炮摩托车",2,454,0],
+[450,"WarSelection/5/paratrooper/soldier","伞兵士兵",2,455,0],
+[451,"WarSelection/5/paratrooper/submachine","伞兵冲锋枪手",2,456,0],
+[452,"WarSelection/2/aw/fisher","渔船",2,457,0]
+  ];
+
+  window.WS_DATA = ROWS.map(function (r) {
+    return { id: r[0], path: r[1], name: r[2], sec: r[3], line: r[4], fixed: !!r[5], star: r[3] === 1 };
+  });
+})();
+</script>
+
+<!-- ========== 页面逻辑 ========== -->
+<script>
+(function () {
+  'use strict';
+  var ALL = window.WS_DATA;
+
+  var S = {
+    zh: {
+      title: 'War Selection · 单位表查询',
+      sub: function (n, m, s) { return '数据来源：表.txt · 共 ' + n + ' 条（第一段 ' + m + ' 条，全部带 \u2605；第二段 ' + s + ' 条）'; },
+      placeholder: '输入 编号 / 内部地址 / 中文名',
+      search: '查询', clear: '清空', tryIt: '试试：',
+      copyAll: '复制全部结果', exportTxt: '导出 .txt', copy: '复制',
+      count: function (n, by) {
+        var w = by === 'id' ? '编号' : (by === 'path' ? '内部地址' : '中文名');
+        return '按<span class="bd">' + w + '</span>匹配，共 <b>' + n + '</b> 条结果';
+      },
+      all: function (n) { return '当前展示全部数据，共 <b>' + n + '</b> 条'; },
+      gId: function (v) { return '编号 [ ' + v + ' ] 精确匹配'; },
+      gPath: '内部地址精确匹配',
+      gName: function (v) { return '中文名部分匹配「' + v + '」'; },
+      tabFirst: '第一段 \u2605', tabSecond: '第二段', noStar: '无 \u2605',
+      byId: '命中：编号', byPath: '命中：地址', byName: '命中：中文名',
+      lineTag: function (n) { return '源文件第 ' + n + ' 行'; },
+      fixTag: '标签已按命名规则纠正',
+      msgEmptyT: '请输入查询内容',
+      msgEmptyF: '可以输入编号（0 或 [0]）、内部地址（WarSelection/1/worker）或中文名（祭坛）。编号与地址为精确匹配，中文名为部分匹配。',
+      msgBadT: '格式不正确',
+      msgBadF: '编号请只写数字或写成方括号形式，例如 0、[0]、[12]；地址请写成 WarSelection/1/townhall 这样的完整写法。',
+      msgNoneT: function (q) { return '未找到「' + q + '」'; },
+      msgNoneF: '这条数据不在表中。请检查编号、地址或中文名是否写错；中文名可以只输入一部分，例如「工人」「门-」。',
+      msgDupT: function (q) { return '提示：编号 [' + q + '] 在表.txt 的两段中各出现一次'; },
+      msgDupF: '该编号在两段中各有一条，内部地址与中文名完全相同，区别只是第一段那条带 \u2605 标记。两条都列出，请看每条右侧的来源标签。',
+      sugTitle: '你是不是想找：',
+      copied: function (n) { return '已复制 ' + n + ' 条到剪贴板'; },
+      copied1: '已复制该条到剪贴板',
+      exported: function (n) { return '已导出 ' + n + ' 条为 .txt 文件'; },
+      copyFail: '复制失败，请手动选择文本复制',
+      nothing: '当前没有可复制或导出的内容',
+      emptyList: '没有可显示的条目',
+      note1: '<span class="k">匹配规则</span>：编号与内部地址为精确匹配（输入 1 只匹配 [1]，不会匹配 [12]），中文名为部分匹配；忽略大小写与前后空格，编号的方括号可省略。',
+      note2: '<span class="k">来源标签</span>：<span class="k">第一段</span> 为表.txt 第一段（113 条，全部原带 \u2605）；<span class="k">第二段</span> 为第二段（339 条，全部无 \u2605）。',
+      note3: '<span class="k">编号说明</span>：两段编号互不重叠，合计恰好覆盖 0–452 每个编号各一次。<span class="k">第一段</span>（113 条）为原编号 0–113 的条目，全部带 \u2605；<span class="k">第二段</span>（339 条）为原编号 114–452 的条目，全部无 \u2605。所以一个编号只对应一条记录，按编号查询必定只返回一条。',
+      note4: '<span class="k">标签纠正</span>：源文件 [229] 与 [230] 的中文名与内部地址互相颠倒，本页按命名规则显示为 [229]=门-敞开、[230]=门-关闭，并在该行标注。',
+      note5: '聚焦搜索框',
+      note6: '清空并显示全部',
+      note7: function (n) { return '<span class="k">复制 / 导出</span>：有搜索结果时只处理这些结果；输入框为空、正在显示全部 ' + n + ' 条时，则处理全部。单条右侧「复制」按钮可单独复制一条。'; },
+      note8: '<span class="k">更新数据</span>：本页数据已内嵌，改表后重新运行同目录的 <code>build.py</code>（读取 表.txt）即可重新生成这个 index.html。'
+    },
+    en: {
+      title: 'War Selection · Unit Table',
+      sub: function (n, m, s) { return 'Source: 表.txt · ' + n + ' entries (section 1: ' + m + ', all marked \u2605; section 2: ' + s + ')'; },
+      placeholder: 'ID / asset path / Chinese name',
+      search: 'Search', clear: 'Clear', tryIt: 'Try:',
+      copyAll: 'Copy results', exportTxt: 'Export .txt', copy: 'Copy',
+      count: function (n, by) {
+        var w = by === 'id' ? 'ID' : (by === 'path' ? 'asset path' : 'Chinese name');
+        return 'Matched by <span class="bd">' + w + '</span> — <b>' + n + '</b> result(s)';
+      },
+      all: function (n) { return 'Showing all entries — <b>' + n + '</b> total'; },
+      gId: function (v) { return 'Exact ID match [ ' + v + ' ]'; },
+      gPath: 'Exact asset-path match',
+      gName: function (v) { return 'Partial Chinese-name match on “' + v + '”'; },
+      tabFirst: 'Section 1 \u2605', tabSecond: 'Section 2', noStar: 'no \u2605',
+      byId: 'hit: ID', byPath: 'hit: path', byName: 'hit: name',
+      lineTag: function (n) { return 'source line ' + n; },
+      fixTag: 'label corrected',
+      msgEmptyT: 'Enter something to search',
+      msgEmptyF: 'Use an ID (0 or [0]), an asset path (WarSelection/1/worker) or a Chinese name (祭坛). IDs and paths are exact; Chinese names are partial.',
+      msgBadT: 'Invalid format',
+      msgBadF: 'For an ID use digits with optional brackets, e.g. 0, [0], [12]; for a path use the full form like WarSelection/1/townhall.',
+      msgNoneT: function (q) { return 'No match for “' + q + '”'; },
+      msgNoneF: 'This entry is not in the table. Check the ID, path or Chinese name; a Chinese name may be given partially, e.g. 工人 or 门-.',
+      msgDupT: function (q) { return 'Note: ID [' + q + '] appears once in each section of 表.txt'; },
+      msgDupF: 'The ID exists once in each section; both entries have the same asset path and Chinese name and differ only in the \u2605 marker. Both rows are listed below — see the source tag on each row.',
+      sugTitle: 'Did you mean:',
+      copied: function (n) { return 'Copied ' + n + ' entries to clipboard'; },
+      copied1: 'Entry copied to clipboard',
+      exported: function (n) { return 'Exported ' + n + ' entries as a .txt file'; },
+      copyFail: 'Copy failed — please select the text manually',
+      nothing: 'Nothing to copy or export',
+      emptyList: 'No entries to show',
+      note1: '<span class="k">Matching</span>: IDs and asset paths are exact (typing 1 matches only [1], not [12]); Chinese names are partial. Case and surrounding spaces are ignored, brackets on IDs are optional.',
+      note2: '<span class="k">Source tags</span>: <span class="k">Section 1</span> = first section of 表.txt (113 entries, all originally marked \u2605); <span class="k">Section 2</span> = second section (339 entries, none marked \u2605).',
+      note3: '<span class="k">About the IDs</span>: the two sections do not overlap — together they cover IDs 0–452 exactly once each. <span class="k">Section 1</span> (113 entries) covers IDs 0–113 and all carry \u2605; <span class="k">Section 2</span> (339 entries) covers IDs 114–452 and none carry \u2605. So an ID always maps to exactly one record, and searching by ID always returns a single row.',
+      note4: '<span class="k">Label fix</span>: in the source file the names of [229] and [230] are swapped relative to their paths; this page shows [229]=门-敞开 and [230]=门-关闭 and marks those rows.',
+      note5: 'focus the search box',
+      note6: 'clear and show all',
+      note7: function (n) { return '<span class="k">Copy / export</span>: with search results on screen only those rows are handled; with an empty box (all ' + n + ' entries shown) everything is handled. The “Copy” button on a row copies that single entry.'; },
+      note8: '<span class="k">Updating data</span>: the data is embedded in this file. After editing the table, re-run <code>build.py</code> in the same folder (it reads 表.txt) to regenerate this index.html.'
+    }
+  };
+
+  var store = {
+    get: function (k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+
+  var state = {
+    lang: store.get('wl.lang', 'zh') === 'en' ? 'en' : 'zh',
+    theme: store.get('wl.theme', 'dark') === 'light' ? 'light' : 'dark',
+    q: '',
+    last: null
+  };
+  function T() { return S[state.lang]; }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var elQ = $('q'), elForm = $('form'), elMsg = $('msg'), elList = $('list'), elCount = $('count');
+
+  /* ---------------- helpers ---------------- */
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function norm(s) { return String(s).trim().replace(/\s+/g, '').toLowerCase(); }
+  function hasCJK(s) { return /[\u3400-\u9fff]/.test(s); }
+  function rxEsc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+  // 高亮：文本先转义再插入 mark，避免注入
+  function hi(text, needles) {
+    var parts = [String(text)];
+    for (var i = 0; i < needles.length; i++) {
+      var nd = needles[i];
+      if (!nd) continue;
+      var re = new RegExp(rxEsc(nd), 'gi'), out = [];
+      for (var j = 0; j < parts.length; j++) {
+        if (typeof parts[j] !== 'string') { out.push(parts[j]); continue; }
+        var piece = parts[j], last = 0, m;
+        re.lastIndex = 0;
+        while ((m = re.exec(piece)) !== null) {
+          if (m.index > last) out.push(piece.slice(last, m.index));
+          out.push({ h: m[0] });
+          last = m.index + m[0].length;
+          if (m[0].length === 0) re.lastIndex++;
+        }
+        if (last < piece.length) out.push(piece.slice(last));
+      }
+      parts = out;
+    }
+    return parts.map(function (p) {
+      return typeof p === 'string' ? esc(p) : '<mark>' + esc(p.h) + '</mark>';
+    }).join('');
+  }
+
+  function lev(a, b) {
+    if (a === b) return 0;
+    if (Math.abs(a.length - b.length) > 10) return 99;
+    var m = a.length, n = b.length, i, j, t;
+    var prev = new Array(n + 1), cur = new Array(n + 1);
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= m; i++) {
+      cur[0] = i;
+      for (j = 1; j <= n; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+      }
+      t = prev; prev = cur; cur = t;
+    }
+    return prev[n];
+  }
+
+  function fmt(e) {
+    return '[' + e.id + '] = "' + e.path + '", -- ' + e.name + (e.star ? ' \u2605' : '');
+  }
+
+  /* ---------------- search ---------------- */
+
+  var VIEW = { all: 'all', id: 'id', path: 'path', name: 'name' };
+
+  function buildView(q) {
+    var raw = String(q == null ? '' : q).trim();
+    var n = norm(raw);
+    if (n === '') return { view: VIEW.all, hint: '', raw: raw };
+    if (/^\d+$/.test(n)) return { view: VIEW.id, hint: n, raw: raw };
+    var m = raw.match(/^\[\s*(\d+)\s*\]$/);
+    if (m) return { view: VIEW.id, hint: m[1], raw: raw };
+    if (hasCJK(n)) return { view: VIEW.name, hint: n, raw: raw };
+    return { view: VIEW.path, hint: n, raw: raw };
+  }
+
+  function runSearch(q) {
+    var v = buildView(q);
+    var res = { view: v.view, hint: v.hint, raw: v.raw, rows: [] };
+    if (v.view === VIEW.all) {
+      res.rows = ALL.map(function (e) { return { e: e, by: null, needles: [] }; });
+      return res;
+    }
+
+    if (v.view === VIEW.id) {
+      var want = Number(v.hint);
+      res.rows = ALL.filter(function (e) { return e.id === want; })
+        .map(function (e) { return { e: e, by: 'id', needles: [v.hint] }; });
+      return res;
+    }
+
+    if (v.view === VIEW.name) {
+      res.rows = ALL.filter(function (e) { return norm(e.name).indexOf(v.hint) >= 0; })
+        .map(function (e) { return { e: e, by: 'name', needles: [v.hint] }; });
+      res.rows.sort(function (a, b) {
+        var ea = norm(a.e.name) === v.hint ? 0 : 1, eb = norm(b.e.name) === v.hint ? 0 : 1;
+        return ea - eb || a.e.id - b.e.id;
+      });
+      return res;
+    }
+
+    res.rows = ALL.filter(function (e) { return norm(e.path) === v.hint; })
+      .map(function (e) { return { e: e, by: 'path', needles: [v.hint] }; });
+    return res;
+  }
+
+  function suggest(q) {
+    var v = buildView(q), out = [], i, e;
+    if (v.view === VIEW.id) {
+      var want = Number(v.hint);
+      for (i = 0; i < ALL.length; i++) {
+        e = ALL[i];
+        var d = Math.abs(e.id - want);
+        if (d > 0 && d <= 6) out.push({ e: e, d: d });
+      }
+    } else if (v.view === VIEW.path) {
+      for (i = 0; i < ALL.length; i++) {
+        e = ALL[i];
+        var p = norm(e.path), seg = p.split('/').pop();
+        var score = Math.min(lev(seg, v.hint) * 0.7 + lev(p, v.hint) * 0.3, 9);
+        if (score <= 3.4) out.push({ e: e, d: score });
+      }
+    } else if (v.view === VIEW.name) {
+      for (i = 0; i < ALL.length; i++) {
+        e = ALL[i];
+        var nm = norm(e.name), d2 = lev(nm, v.hint);
+        if (d2 <= 2) out.push({ e: e, d: d2 });
+      }
+    }
+    out.sort(function (a, b) { return a.d - b.d || a.e.id - b.e.id; });
+    var seen = {}, kept = [];
+    for (i = 0; i < out.length && kept.length < 6; i++) {
+      var key = out[i].e.id + '|' + out[i].e.sec;
+      if (seen[key]) continue;
+      seen[key] = 1; kept.push(out[i]);
+    }
+    return kept;
+  }
+
+  /* ---------------- render ---------------- */
+
+  function showMsg(kind, title, fix, extraHTML) {
+    elMsg.hidden = false;
+    elMsg.className = 'msg ' + kind;
+    elMsg.querySelector('.ico').textContent = kind === 'err' ? '\u26a0' : (kind === 'ok' ? '\u2713' : '\u2139');
+    elMsg.querySelector('strong').textContent = title;
+    elMsg.querySelector('.fix').innerHTML = (fix ? esc(fix) : '') + (extraHTML || '');
+  }
+  function hideMsg() { elMsg.hidden = true; }
+
+  function render() {
+    var t = T(), res = runSearch(state.q);
+    state.last = res;
+    // 结构自检：每条结果都必须是 { e: 条目, by: 命中方式, needles: 高亮关键词 }
+    for (var g0 = 0; g0 < res.rows.length; g0++) {
+      if (!res.rows[g0] || !res.rows[g0].e || !res.rows[g0].needles) {
+        throw new Error('内部错误：结果项结构异常（第 ' + g0 + ' 项），请把此消息反馈给开发者');
+      }
+    }
+
+    var mainN = 0, spareN = 0;
+    for (var i = 0; i < ALL.length; i++) { if (ALL[i].sec === 1) mainN++; else spareN++; }
+
+    document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    $('t-title').textContent = t.title;
+    $('t-sub').textContent = t.sub(ALL.length, mainN, spareN);
+    elQ.placeholder = t.placeholder;
+    $('btn-search').textContent = t.search;
+    $('btn-clear').textContent = t.clear;
+    $('btn-copy-all').textContent = t.copyAll;
+    $('btn-export').textContent = t.exportTxt;
+    $('t-try').textContent = t.tryIt;
+    $('t-note1').innerHTML = t.note1;
+    $('t-note2').innerHTML = t.note2;
+    $('t-note3').innerHTML = t.note3;
+    $('t-note4').innerHTML = t.note4;
+    $('t-note7').innerHTML = t.note7(ALL.length);
+    $('t-note8').innerHTML = t.note8;
+    $('t-note5').textContent = t.note5;
+    $('t-note6').textContent = t.note6;
+    $('btn-lang').textContent = state.lang === 'zh' ? 'EN' : '中文';
+    $('btn-lang').title = state.lang === 'zh' ? 'Switch to English' : '切换到中文';
+    $('btn-theme').textContent = state.theme === 'dark' ? '\u2600\ufe0e' : '\u263e';
+    $('btn-theme').title = state.lang === 'zh' ? '切换浅色 / 深色' : 'Light / Dark';
+
+    elQ.classList.remove('bad');
+    var trimmed = String(state.q).trim();
+
+    if (trimmed === '') {
+      hideMsg();
+    } else if (res.rows.length === 0) {
+      var bad = /^\[/.test(trimmed) && !/^\s*\[\s*\d+\s*\]\s*$/.test(trimmed);
+      if (bad) {
+        elQ.classList.add('bad');
+        showMsg('err', t.msgBadT, t.msgBadF);
+      } else {
+        var sug = suggest(state.q);
+        var extra = '';
+        if (sug.length) {
+          extra = '<span class="sugs">' + esc(t.sugTitle) + ' ' +
+            sug.map(function (s) {
+              return '<button class="chip" type="button" data-chip="' + esc(s.e.path) + '">' + esc(fmt(s.e)) + '</button>';
+            }).join(' ') + '</span>';
+        }
+        showMsg('err', t.msgNoneT(trimmed), t.msgNoneF, extra);
+      }
+      elCount.innerHTML = '';
+      elList.innerHTML = '<div class="card empty">' + esc(t.emptyList) + '</div>';
+      return;
+    } else if (res.view === VIEW.id && res.rows.length > 1) {
+      showMsg('ok', t.msgDupT(res.hint), t.msgDupF);
+    } else {
+      hideMsg();
+    }
+
+    elCount.innerHTML = res.view === VIEW.all ? t.all(res.rows.length) : t.count(res.rows.length, res.view);
+
+    var html = '', lastGroup = null;
+    for (var k = 0; k < res.rows.length; k++) {
+      var r = res.rows[k], e = r.e;
+      var g = res.view === VIEW.all ? null
+            : res.view === VIEW.id ? t.gId(res.hint)
+            : res.view === VIEW.name ? t.gName(res.hint)
+            : t.gPath;
+      if (g && g !== lastGroup) { html += '<div class="group">' + esc(g) + '</div>'; lastGroup = g; }
+
+      html += '<div class="entry ' + (e.sec === 1 ? 'main' : 'spare') + '" data-id="' + e.id + '" data-sec="' + e.sec + '">' +
+        '<div class="id">' + hi('[' + e.id + ']', r.needles) + '</div>' +
+        '<div>' +
+          '<div class="path">' + hi(e.path, r.needles) + '</div>' +
+          '<div class="meta">' +
+            '<span class="name">' + hi(e.name, r.needles) + '</span>' +
+            '<span class="tag ' + (e.sec === 1 ? 'main' : 'spare') + '">' + esc(e.sec === 1 ? t.tabFirst : t.tabSecond) + '</span>' +
+            (e.star ? '' : '<span class="tag" title="第二段条目全部没有 ★ 标记">' + esc(t.noStar) + '</span>') +
+            (res.view === VIEW.all ? '' : '<span class="tag">' + esc(r.by === 'id' ? t.byId : (r.by === 'path' ? t.byPath : t.byName)) + '</span>') +
+            (e.fixed ? '<span class="tag warn">' + esc(t.fixTag) + '</span>' : '') +
+            '<span class="tag">' + esc(t.lineTag(e.line)) + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<button class="btn copy" type="button" data-copy="1">' + esc(t.copy) + '</button>' +
+      '</div>';
+    }
+    elList.innerHTML = html;
+  }
+
+  /* ---------------- copy / export ---------------- */
+
+  function copyText(text, okMsg) {
+    function done() { showMsg('ok', okMsg, ''); }
+    function fallback() {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed'; ta.style.top = '-1000px';
+        document.body.appendChild(ta); ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) done(); else showMsg('err', T().copyFail, '');
+      } catch (e) { showMsg('err', T().copyFail, ''); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else { fallback(); }
+  }
+
+  function currentRows() { return state.last ? state.last.rows : []; }
+  function luaBlock(rows) { return rows.map(function (r) { return fmt(r.e); }).join('\n'); }
+
+  function exportTxt() {
+    var rows = currentRows();
+    if (!rows.length) { showMsg('err', T().nothing, ''); return; }
+    var body = rows.map(function (r) { return '  ' + fmt(r.e) + ','; }).join('\n');
+    var txt = '-- War Selection unit table\n-- entries: ' + rows.length +
+              '\n-- source: 表.txt\n-- generated: ' + new Date().toLocaleString() + '\n\nlocal units = {\n' + body + '\n}\n';
+    var blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'WarSelection-units-' + rows.length + '.txt';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    showMsg('ok', T().exported(rows.length), '');
+  }
+
+  /* ---------------- events ---------------- */
+
+  elForm.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    state.q = elQ.value;
+    render();
+  });
+
+  elQ.addEventListener('input', function () {
+    state.q = elQ.value;
+    clearTimeout(elQ._t);
+    elQ._t = setTimeout(render, 120);
+  });
+
+  $('btn-clear').addEventListener('click', function () {
+    elQ.value = ''; state.q = ''; render(); elQ.focus();
+  });
+
+  $('btn-lang').addEventListener('click', function () {
+    state.lang = state.lang === 'zh' ? 'en' : 'zh';
+    store.set('wl.lang', state.lang);
+    render();
+  });
+
+  $('btn-theme').addEventListener('click', function () {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    store.set('wl.theme', state.theme);
+    render();
+  });
+
+  $('btn-copy-all').addEventListener('click', function () {
+    var rows = currentRows();
+    if (!rows.length) { showMsg('err', T().nothing, ''); return; }
+    copyText(luaBlock(rows), T().copied(rows.length));
+  });
+
+  $('btn-export').addEventListener('click', exportTxt);
+
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    var chip = t.closest ? t.closest('[data-chip]') : null;
+    if (chip) {
+      elQ.value = chip.getAttribute('data-chip');
+      state.q = elQ.value;
+      render();
+      elQ.focus();
+      return;
+    }
+    var cp = t.closest ? t.closest('[data-copy]') : null;
+    if (cp) {
+      var row = cp.closest('.entry');
+      var id = Number(row.getAttribute('data-id')), sec = Number(row.getAttribute('data-sec'));
+      var found = ALL.filter(function (x) { return x.id === id && x.sec === sec; })[0];
+      if (found) copyText(fmt(found), T().copied1);
+    }
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === '/' && document.activeElement !== elQ) { ev.preventDefault(); elQ.focus(); elQ.select(); }
+    if (ev.key === 'Escape') { elQ.value = ''; state.q = ''; render(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
